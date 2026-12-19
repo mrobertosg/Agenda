@@ -301,7 +301,7 @@ const gcal=a=>{const d=a.date.replace(/-/g,''),t=a.time.replace(':','')+'00';con
   const end=iso(e).replace(/-/g,'')+'T'+pad(e.getHours())+pad(e.getMinutes())+'00';
   return'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(a.service+' · '+a.name)+'&dates='+d+'T'+t+'/'+end+'&details='+encodeURIComponent((a.phone?'WhatsApp: '+maskPhone(a.phone)+'\n':'')+(a.notes||''))};
 const wa=(phone,text)=>{let p=digits(phone);if(p.length<=11)p='55'+p;return'https://wa.me/'+p+(text?'?text='+encodeURIComponent(text):'')};
-function remindText(a){return`Oi, ${a.name.split(' ')[0]}! Passando para confirmar seu horário de ${a.service}, ${fmtDate(a.date)} às ${a.time}${S.salon?' no '+S.salon:''}. Posso confirmar? ${String.fromCodePoint(0x1F60A)}}
+function remindText(a){return`Oi, ${a.name.split(' ')[0]}! Passando para confirmar seu horário de ${a.service}, ${fmtDate(a.date)} às ${a.time}${S.salon?' no '+S.salon:''}. Posso confirmar? ${String.fromCodePoint(0x1F60A)}`}
 
 async function stamp(clientId,delta){
   let c=clients.find(x=>x.id===clientId);if(!c)return null;c={...c};
