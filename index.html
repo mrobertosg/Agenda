@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agenda e Fidelidade</title>
+<meta name="theme-color" content="#b0436a"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="claude:search" content="Aplicativo de agenda de atendimentos com cartão fidelidade. Cola-se a mensagem do WhatsApp do cliente, o app lê data, hora e serviço e cria o agendamento, com link para o Google Agenda. Cada serviço concluído carimba o cartão digital do cliente e, ao completar, libera um serviço grátis. Visual limpo, para celular.">
+<style>
+:root{--bg:#faf6f3;--card:#fff;--ink:#2b2226;--mute:#7a6d72;--line:#eadfe0;--acc:#b0436a;--acc2:#f6e4ea;--ok:#2f7d5b;--okbg:#e2f3ea;--warn:#a8650c;--warnbg:#fbeed6;--r:14px}
+@media(prefers-color-scheme:dark){:root{--bg:#1b1619;--card:#251e22;--ink:#f4eceb;--mute:#a99ca1;--line:#3a2f35;--acc:#e07a9f;--acc2:#3b2530;--ok:#6fcf9f;--okbg:#1f3a2d;--warn:#f0b35a;--warnbg:#3b2d17}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:84px}
+</style>
+</head>
+<body>
+<style>
+header{padding:18px 16px 6px;max-width:720px;margin:0 auto}
+header h1{margin:0;font-size:22px}
+header p{margin:2px 0 0;color:var(--mute);font-size:14px}
+main{max-width:720px;margin:0 auto;padding:8px 16px}
+.view{display:none}.view.on{display:block}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;z-index:5}
+nav div{display:flex;width:100%;max-width:720px}
+nav button{flex:1;border:0;background:none;color:var(--mute);padding:10px 4px 12px;font:inherit;font-size:12px;cursor:pointer}
+nav button b{display:block;font-size:20px;line-height:1.1}
+nav button.on{color:var(--acc);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:10px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sp{justify-content:space-between}
+.mute{color:var(--mute);font-size:14px}
+h2{font-size:15px;margin:18px 0 4px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 3px}
+input,select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
+textarea{min-height:96px;resize:vertical}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:420px){.g2{grid-template-columns:1fr}}
+button.b,a.b{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px;border-radius:10px;cursor:pointer;text-decoration:none;display:inline-block}
+button.p,a.p{background:var(--acc);border-color:var(--acc);color:#fff}
+button.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+button.x{color:#b3261e}
+.tabs{display:flex;gap:6px;margin:8px 0;overflow-x:auto}
+.tabs button{white-space:nowrap}
+.tabs button.on{background:var(--acc2);border-color:var(--acc);color:var(--acc)}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--acc2);color:var(--acc)}
+.tag.ok{background:var(--okbg);color:var(--ok)}.tag.w{background:var(--warnbg);color:var(--warn)}
+.time{font-weight:700;font-size:18px;min-width:56px}
+.stamps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0}
+.st{aspect-ratio:1;border-radius:50%;border:2px dashed var(--line);display:grid;place-items:center;font-size:18px;color:var(--mute)}
+.st.f{border:2px solid var(--acc);background:var(--acc2);color:var(--acc)}
+.st.gift{border-style:solid;border-color:var(--ok);color:var(--ok)}
+.hint{background:var(--acc2);border-radius:10px;padding:10px;font-size:14px;margin:8px 0}
+.empty{text-align:center;color:var(--mute);padding:28px 8px}
+#msg{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px;display:none;z-index:9;max-width:90vw}
+#stat{font-size:12px;color:var(--mute);margin:8px 0}
+</style>
+
+<header>
+  <h1>✂️ Agenda e Fidelidade</h1>
+  <p id="today"></p>
+</header>
+
+<main>
+<!-- AGENDA -->
+<section class="view on" id="v-agenda">
+  <div class="tabs" id="agTabs">
+    <button class="b on" data-t="next">Próximos</button>
+    <button class="b" data-t="due">A dar baixa</button>
+    <button class="b" data-t="hist">Histórico</button>
+  </div>
+  <div id="agList"></div>
+  <div class="row" style="margin-top:12px">
+    <button class="b" id="btnIcs">Baixar agenda (.ics)</button>
+    <button class="b" id="btnCsv">Baixar planilha (.csv)</button>
+  </div>
+  <p class="mute">A planilha .csv abre no Google Planilhas: é só salvar o arquivo no seu Drive. O .ics importa tudo de uma vez no Google Agenda.</p>
+</section>
+
+<!-- NOVO -->
+<section class="view" id="v-novo">
+  <div class="card">
+    <b>Colou uma mensagem do WhatsApp?</b>
+    <p class="mute" style="margin:2px 0 0">Copie a conversa do cliente, cole abaixo e toque em “Ler mensagem”. O app preenche o que encontrar. Confira antes de salvar.</p>
+    <label for="raw">Mensagem</label>
+    <textarea id="raw" placeholder="Ex.: Oi! Queria marcar escova pra sexta às 15h30. (92) 99999-1234"></textarea>
+    <div class="row" style="margin-top:8px"><button class="b p" id="btnParse">Ler mensagem</button><button class="b" id="btnClearRaw">Limpar</button></div>
+    <div id="parseHint"></div>
+  </div>
+  <div class="card">
+    <b id="formTitle">Agendamento</b>
+    <label for="fName">Nome do cliente</label><input id="fName" autocomplete="off" list="clientNames">
+    <datalist id="clientNames"></datalist>
+    <label for="fPhone">WhatsApp (com DDD)</label><input id="fPhone" inputmode="tel" placeholder="(92) 99999-1234">
+    <label for="fService">Serviço</label><select id="fService"></select>
+    <div class="g2">
+      <div><label for="fDate">Data</label><input id="fDate" type="date"></div>
+      <div><label for="fTime">Hora</label><input id="fTime" type="time"></div>
+    </div>
+    <label for="fNotes">Observações</label><input id="fNotes">
+    <label for="fRemindMin">Alerta no Google Agenda</label>
+    <select id="fRemindMin"><option value="1440">1 dia antes</option><option value="120">2 horas antes</option><option value="60">1 hora antes</option><option value="30">30 minutos antes</option><option value="0">Sem alerta</option></select>
+    <label style="display:flex;gap:8px;align-items:center;color:var(--ink);margin-top:12px"><input id="fSync" type="checkbox" style="width:auto" checked> Enviar para o Google Agenda ao salvar</label>
+    <p class="mute" id="syncNote" style="margin:4px 0 0"></p>
+    <div class="row" style="margin-top:14px"><button class="b p" id="btnSave">Salvar agendamento</button><button class="b" id="btnCancelEdit">Limpar</button></div>
+  </div>
+</section>
+
+<!-- CLIENTES -->
+<section class="view" id="v-clientes">
+  <label for="qClient" style="margin-top:0">Buscar cliente</label>
+  <input id="qClient" placeholder="Nome ou telefone">
+  <div id="clList"></div>
+  <div class="card">
+    <b>Novo cliente</b>
+    <div class="g2">
+      <div><label for="nName">Nome</label><input id="nName"></div>
+      <div><label for="nPhone">WhatsApp</label><input id="nPhone" inputmode="tel"></div>
+    </div>
+    <button class="b p" id="btnAddClient" style="margin-top:12px">Adicionar</button>
+  </div>
+</section>
+
+<!-- AJUSTES -->
+<section class="view" id="v-ajustes">
+  <div class="card">
+    <b>Programa de fidelidade</b>
+    <label for="sGoal">Carimbos para ganhar 1 serviço grátis</label>
+    <input id="sGoal" type="number" min="2" max="30">
+    <label for="sReward">Texto do prêmio</label>
+    <input id="sReward" placeholder="Ex.: 1 serviço grátis">
+  </div>
+  <div class="card">
+    <b>Meus serviços</b>
+    <p class="mute" style="margin:2px 0 0">Um por linha. O app usa esses nomes para reconhecer o serviço nas mensagens.</p>
+    <textarea id="sServices"></textarea>
+    <label for="sSalon">Nome do seu negócio (aparece nas mensagens ao cliente)</label>
+    <input id="sSalon">
+    <button class="b p" id="btnSettings" style="margin-top:12px">Salvar ajustes</button>
+  </div>
+  <div class="card">
+    <b>Google Agenda (envio direto)</b>
+    <p class="mute" id="gStatus" style="margin:2px 0 0"></p>
+    <label for="sGid">ID do cliente OAuth do Google</label>
+    <input id="sGid" placeholder="123456-abc.apps.googleusercontent.com" autocomplete="off">
+    <div class="row" style="margin-top:12px"><button class="b" id="btnGTest">Conectar e testar</button></div>
+    <p class="mute">Sem esse ID, o app usa o botão “Google Agenda” de cada horário (abre o evento pronto e você toca em Salvar), mas sem alerta personalizado.</p>
+  </div>
+  <div class="card">
+    <b>Backup dos dados</b>
+    <p class="mute" style="margin:2px 0 0">Os dados ficam só neste celular. Baixe um backup de vez em quando e guarde no Drive.</p>
+    <p class="mute" id="lastBk" style="margin:2px 0 0"></p>
+    <div class="row" style="margin-top:12px"><button class="b p" id="btnBackup">Baixar backup</button><button class="b" id="btnRestore">Restaurar backup</button></div>
+    <input type="file" id="fileRestore" accept=".json,application/json" hidden>
+  </div>
+  <p id="stat"></p>
+</section>
+</main>
+
+<nav><div>
+  <button class="on" data-v="agenda"><b>📅</b>Agenda</button>
+  <button data-v="novo"><b>➕</b>Novo</button>
+  <button data-v="clientes"><b>🎟️</b>Fidelidade</button>
+  <button data-v="ajustes"><b>⚙️</b>Ajustes</button>
+</div></nav>
+<div id="msg"></div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const norm=s=>(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const digits=s=>(s||'').replace(/\D/g,'');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const DEF={goal:10,reward:'1 serviço grátis',salon:'',services:['Corte','Escova','Manicure','Pedicure','Coloração']};
+const WD=['domingo','segunda','terca','quarta','quinta','sexta','sabado'];
+const WDN=['dom','seg','ter','qua','qui','sex','sáb'];
+
+let S={...DEF}, appts=[], clients=[], tab='next', editId=null, store=null, hasSettings=false;
+
+function el(tag,attrs,...kids){const e=document.createElement(tag);
+  for(const[k,v]of Object.entries(attrs||{})){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v)}
+  for(const c of kids.flat())if(c!=null&&c!==false)e.append(c.nodeType?c:document.createTextNode(c));return e}
+let tmr;function toast(t){const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(tmr);tmr=setTimeout(()=>m.style.display='none',2600)}
+function fmtDate(s){if(!s)return'';const[y,m,d]=s.split('-').map(Number);const dt=new Date(y,m-1,d);return WDN[dt.getDay()]+', '+pad(d)+'/'+pad(m)}
+function dayLabel(s){const t=iso(new Date()),tm=new Date();tm.setDate(tm.getDate()+1);if(s===t)return'Hoje · '+fmtDate(s);if(s===iso(tm))return'Amanhã · '+fmtDate(s);return fmtDate(s)}
+
+/* ---------- storage: banco do app (compartilhado) ou, sem ele, este aparelho ---------- */
+async function initStore(){
+  const K='agfid-v1';let m={};try{m=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
+  const subs=[];const persist=()=>{try{localStorage.setItem(K,JSON.stringify(m))}catch(e){toast('Sem espaço para salvar neste aparelho')}};
+  const fire=()=>subs.forEach(f=>f());
+  store={mode:'local',
+    sub(col,cb){const f=()=>cb(Object.entries(m).filter(([p])=>p.startsWith(col+'/')).map(([,v])=>v));subs.push(f);setTimeout(f,0)},
+    subDoc(path,cb){const f=()=>cb(m[path]||null);subs.push(f);setTimeout(f,0)},
+    set(path,o){m[path]=JSON.parse(JSON.stringify(o));persist();fire();return Promise.resolve()},
+    del(path){delete m[path];persist();fire();return Promise.resolve()},
+    dump(){return JSON.parse(JSON.stringify(m))},
+    load(o){m=o;persist();fire()}};
+  try{navigator.storage?.persist?.()}catch(e){}
+  $('stat').textContent='Seus dados ficam guardados neste celular. Faça backup de vez em quando.';
+  store.subDoc('settings/main',d=>{hasSettings=!!d;S={...DEF,...(d||{})};fillSettings();fillServices();gStatus();if(S.gClientId)loadGIS().catch(()=>{});render()});
+  store.sub('appointments',a=>{appts=a;render()});
+  store.sub('clients',c=>{clients=c;render();fillNames()});
+}
+const save=(path,o)=>store.set(path,o).catch(()=>toast('Não consegui salvar neste aparelho.'));
+
+/* ---------- Google Agenda (envio direto) ---------- */
+let gTok=null,gExp=0;
+const TZ=Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Sao_Paulo';
+function loadGIS(){return new Promise((res,rej)=>{if(window.google?.accounts?.oauth2)return res();let s=document.querySelector('script[data-gis]');if(!s){s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.dataset.gis='1';document.head.append(s)}s.addEventListener('load',()=>res());s.addEventListener('error',()=>rej(new Error('offline')))})}
+function gToken(){
+  if(gTok&&Date.now()<gExp)return Promise.resolve(gTok);
+  if(!S.gClientId)return Promise.reject(new Error('noid'));
+  if(!window.google?.accounts?.oauth2){loadGIS().catch(()=>{});return Promise.reject(new Error('Sem internet ou Google ainda carregando. Tente de novo.'))}
+  return new Promise((res,rej)=>{const tc=google.accounts.oauth2.initTokenClient({client_id:S.gClientId,scope:'https://www.googleapis.com/auth/calendar.events',
+    callback:r=>{if(r.error)return rej(new Error(r.error));gTok=r.access_token;gExp=Date.now()+(r.expires_in-60)*1000;try{localStorage.setItem('g-ok','1')}catch(e){}res(gTok)},
+    error_callback:e=>rej(new Error(e.type||'popup_failed'))});
+    tc.requestAccessToken({prompt:localStorage.getItem('g-ok')?'':'consent'})})}
+async function gApi(method,path,body){
+  const r=await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events'+path,{method,headers:{Authorization:'Bearer '+gTok,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  if(r.status===204)return{};if(!r.ok){const e=new Error('Google '+r.status);e.status=r.status;throw e}return r.json()}
+function gBody(a){const e=new Date(a.date+'T'+a.time);e.setHours(e.getHours()+1);
+  return{summary:a.service+' · '+a.name,description:(a.phone?'WhatsApp: '+maskPhone(a.phone)+'\n':'')+(a.notes||''),
+    start:{dateTime:a.date+'T'+a.time+':00',timeZone:TZ},end:{dateTime:iso(e)+'T'+pad(e.getHours())+':'+pad(e.getMinutes())+':00',timeZone:TZ},
+    reminders:a.remindMin>0?{useDefault:false,overrides:[{method:'popup',minutes:+a.remindMin}]}:{useDefault:false,overrides:[]}}}
+async function gSync(a){ // precisa de gTok válido
+  if(a.eventId){try{const r=await gApi('PATCH','/'+a.eventId,gBody(a));return r.id||a.eventId}catch(e){if(e.status!==404&&e.status!==410)throw e}}
+  return (await gApi('POST','',gBody(a))).id}
+async function gRemove(a){if(!a.eventId)return;try{await gToken();await gApi('DELETE','/'+a.eventId)}catch(e){if(e.status!==404&&e.status!==410)toast('Não consegui remover do Google Agenda: apague lá manualmente')}}
+function gStatus(){$('gStatus').textContent=S.gClientId?'ID configurado. Os agendamentos podem ser enviados direto ao Google Agenda, com alerta.':'Não configurado. O envio direto e o alerta ficam desligados.';
+  $('syncNote').textContent=S.gClientId?'Envio direto ativo. Na primeira vez o Google pede sua autorização.':'Envio direto não configurado (veja Ajustes). Use o botão “Google Agenda” do horário; ele não permite alerta.';
+  $('fSync').disabled=!S.gClientId;$('fRemindMin').disabled=!S.gClientId;if(!S.gClientId)$('fSync').checked=false}
+$('btnGTest').onclick=async()=>{const id=$('sGid').value.trim();if(!id){toast('Cole o ID do cliente OAuth');return}S={...S,gClientId:id};
+  try{await loadGIS();await gToken();await gApi('GET','?maxResults=1');await save('settings/main',{...S});toast('Google Agenda conectado ✓')}catch(e){toast('Falhou: '+(e.message||'verifique o ID e seu e-mail de teste'))}};
+
+/* ---------- navegação ---------- */
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));scrollTo(0,0)}));
+function go(v){document.querySelector('nav button[data-v="'+v+'"]').click()}
+document.querySelectorAll('#agTabs button').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.t;
+  document.querySelectorAll('#agTabs button').forEach(x=>x.classList.toggle('on',x===b));render()}));
+$('today').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+
+/* ---------- ler mensagem do WhatsApp ---------- */
+function parseMsg(raw){
+  let sender='';
+  let t=raw.replace(/^\[?\d{1,2}\/\d{1,2}\/\d{2,4}[,\s]+\d{1,2}:\d{2}(?::\d{2})?\]?\s*-?\s*([^:\n]{1,40}):\s*/gm,(m,n)=>{if(!sender)sender=n.trim();return''});
+  const s=norm(t),today=new Date();today.setHours(0,0,0,0);const out={};
+  if(sender&&!/^\+?[\d\s()-]+$/.test(sender))out.name=sender;
+  let m,d=null;
+  if((m=s.match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/))&&m[1]<=31&&m[2]<=12){
+    let y=m[3]?(m[3].length===2?2000+ +m[3]:+m[3]):today.getFullYear();d=new Date(y,m[2]-1,+m[1]);if(!m[3]&&d<today)d.setFullYear(y+1)}
+  else if(/depois de amanha/.test(s)){d=new Date(today);d.setDate(d.getDate()+2)}
+  else if(/amanha/.test(s)){d=new Date(today);d.setDate(d.getDate()+1)}
+  else if(/\bhoje\b/.test(s))d=new Date(today);
+  else if(m=s.match(/\bdia\s+(\d{1,2})\b/)){d=new Date(today.getFullYear(),today.getMonth(),+m[1]);if(d<today)d.setMonth(d.getMonth()+1)}
+  else{for(let i=0;i<7;i++)if(new RegExp('\\b'+WD[i]+'(?:-feira)?\\b').test(s)){d=new Date(today);d.setDate(d.getDate()+(((i-today.getDay())+7)%7||7));break}}
+  if(d)out.date=iso(d);
+  let h=null,mi=0;
+  if(m=s.match(/\b(\d{1,2})\s*(?:h|:)\s*(\d{2})?(?!\d)/)){h=+m[1];mi=m[2]?+m[2]:0}
+  else if(m=s.match(/\b(\d{1,2})\s*(?:horas?\s*)?(?:da|de)\s*(manha|tarde|noite)/)){h=+m[1];if(m[2]!=='manha'&&h<12)h+=12}
+  else if(m=s.match(/\bas\s+(\d{1,2})\b(?!\s*\/)/))h=+m[1];
+  if(h!=null){if(/(da|de)\s*(tarde|noite)/.test(s)&&h<12)h+=12;if(h<24)out.time=pad(h)+':'+pad(mi)}
+  if(m=t.match(/(?:\+?55\s?)?\(?\d{2}\)?\s?9?\d{4}[-\s]?\d{4}/)){const p=digits(m[0]).replace(/^55(?=\d{10,11}$)/,'');if(p.length>=10)out.phone=p}
+  const sv=S.services.find(x=>s.includes(norm(x)))||S.services.find(x=>{const w=norm(x).split(/\s+/)[0];return w.length>3&&s.includes(w.slice(0,-1))});
+  if(sv)out.service=sv;
+  return out}
+$('btnParse').onclick=()=>{
+  const raw=$('raw').value.trim();if(!raw){toast('Cole a mensagem primeiro');return}
+  const r=parseMsg(raw);const got=[];
+  if(r.name){$('fName').value=r.name;got.push('nome')}
+  if(r.phone){$('fPhone').value=maskPhone(r.phone);got.push('telefone')}
+  if(r.service){$('fService').value=r.service;got.push('serviço')}
+  if(r.date){$('fDate').value=r.date;got.push('data')}
+  if(r.time){$('fTime').value=r.time;got.push('hora')}
+  if(!$('fNotes').value)$('fNotes').value=raw.replace(/\s+/g,' ').slice(0,140);
+  const miss=['nome','telefone','serviço','data','hora'].filter(x=>!got.includes(x));
+  const box=$('parseHint');box.replaceChildren(el('div',{class:'hint'},got.length?('Encontrei: '+got.join(', ')+'.'+(miss.length?' Falta preencher: '+miss.join(', ')+'.':' Confira e salve.')):'Não achei data nem hora. Preencha abaixo.'))};
+$('btnClearRaw').onclick=()=>{$('raw').value='';$('parseHint').replaceChildren()};
+
+function maskPhone(p){p=digits(p);if(p.length===11)return`(${p.slice(0,2)}) ${p.slice(2,7)}-${p.slice(7)}`;if(p.length===10)return`(${p.slice(0,2)}) ${p.slice(2,6)}-${p.slice(6)}`;return p}
+function fillServices(){const sel=$('fService'),cur=sel.value;sel.replaceChildren(...S.services.map(x=>el('option',{value:x},x)));if(cur&&S.services.includes(cur))sel.value=cur}
+function fillNames(){$('clientNames').replaceChildren(...clients.map(c=>el('option',{value:c.name})))}
+$('fName').addEventListener('change',()=>{const c=clients.find(c=>norm(c.name)===norm($('fName').value));if(c&&!$('fPhone').value)$('fPhone').value=maskPhone(c.phone)});
+
+/* ---------- salvar agendamento ---------- */
+function findClient(name,phone){const p=digits(phone);return clients.find(c=>(p&&digits(c.phone)===p)||(!p&&norm(c.name)===norm(name)))}
+function newClient(name,phone){return{id:uid(),name,phone:digits(phone),stamps:0,total:0,free:0,redeemed:0,created:Date.now()}}
+$('btnSave').onclick=async()=>{
+  const name=$('fName').value.trim(),date=$('fDate').value,time=$('fTime').value;
+  if(!name||!date||!time){toast('Preencha nome, data e hora');return}
+  const wantSync=S.gClientId&&$('fSync').checked;
+  const tokP=wantSync?gToken().then(()=>null,e=>e):Promise.resolve(null);
+  let c=findClient(name,$('fPhone').value);
+  if(!c){c=newClient(name,$('fPhone').value);await save('clients/'+c.id,c)}
+  else if(!c.phone&&$('fPhone').value){c={...c,phone:digits($('fPhone').value)};await save('clients/'+c.id,c)}
+  const old=editId&&appts.find(a=>a.id===editId);
+  const a={...(old||{status:'scheduled',created:Date.now()}),id:editId||uid(),clientId:c.id,name,phone:digits($('fPhone').value),service:$('fService').value,date,time,notes:$('fNotes').value.trim(),remindMin:+$('fRemindMin').value};
+  await save('appointments/'+a.id,a);let note=editId?'Agendamento atualizado':'Agendamento salvo';
+  if(wantSync){const err=await tokP;if(err)note+=' · Google Agenda não enviou ('+(err.message||'erro')+')';else try{a.eventId=await gSync(a);await save('appointments/'+a.id,a);note+=' · enviado ao Google Agenda'+(a.remindMin>0?' com alerta':'')}catch(e){note+=' · Google Agenda não enviou'}}
+  toast(note);resetForm();go('agenda');tab='next';
+  document.querySelectorAll('#agTabs button').forEach(x=>x.classList.toggle('on',x.dataset.t==='next'));render()};
+function resetForm(){editId=null;['fName','fPhone','fNotes','fDate','fTime','raw'].forEach(i=>$(i).value='');$('formTitle').textContent='Agendamento';$('parseHint').replaceChildren();$('fRemindMin').value='1440';$('fSync').checked=!!S.gClientId}
+$('btnCancelEdit').onclick=resetForm;
+function edit(a){editId=a.id;$('fName').value=a.name;$('fPhone').value=maskPhone(a.phone);$('fService').value=a.service;$('fDate').value=a.date;$('fTime').value=a.time;$('fNotes').value=a.notes||'';$('fRemindMin').value=String(a.remindMin??1440);$('fSync').checked=!!S.gClientId;$('formTitle').textContent='Editando agendamento';go('novo')}
+
+/* ---------- agenda ---------- */
+const gcal=a=>{const d=a.date.replace(/-/g,''),t=a.time.replace(':','')+'00';const e=new Date(a.date+'T'+a.time);e.setHours(e.getHours()+1);
+  const end=iso(e).replace(/-/g,'')+'T'+pad(e.getHours())+pad(e.getMinutes())+'00';
+  return'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(a.service+' · '+a.name)+'&dates='+d+'T'+t+'/'+end+'&details='+encodeURIComponent((a.phone?'WhatsApp: '+maskPhone(a.phone)+'\n':'')+(a.notes||''))};
+const wa=(phone,text)=>{let p=digits(phone);if(p.length<=11)p='55'+p;return'https://wa.me/'+p+(text?'?text='+encodeURIComponent(text):'')};
+function remindText(a){return`Oi, ${a.name.split(' ')[0]}! Passando para confirmar seu horário de ${a.service}, ${fmtDate(a.date)} às ${a.time}${S.salon?' no '+S.salon:''}. Posso confirmar? 😊`}
+
+async function stamp(clientId,delta){
+  let c=clients.find(x=>x.id===clientId);if(!c)return null;c={...c};
+  if(delta>0){c.stamps++;c.total++;if(c.stamps>=S.goal){c.stamps=0;c.free++;toast('🎉 Cartão completo! '+c.name+' ganhou '+S.reward)}else toast('Carimbado: '+c.stamps+'/'+S.goal)}
+  else if(c.stamps>0){c.stamps--;c.total=Math.max(0,c.total-1);toast('Carimbo desfeito')}
+  await save('clients/'+c.id,c);return c}
+
+function apptCard(a,mode){
+  const done=a.status==='done',canc=a.status==='cancelled';
+  const c=clients.find(x=>x.id===a.clientId);
+  const btns=[];
+  if(a.status==='scheduled'){
+    btns.push(el('button',{class:'b ok',onclick:async()=>{await save('appointments/'+a.id,{...a,status:'done',stamped:!!c});if(c)await stamp(c.id,1);else toast('Concluído')}},c?'✓ Concluir e carimbar':'✓ Concluir'));
+    btns.push(el('button',{class:'b',onclick:async()=>{await save('appointments/'+a.id,{...a,status:'done',stamped:false});toast('Concluído sem carimbo')}},'Concluir sem carimbo'));
+    if(a.phone)btns.push(el('a',{class:'b',href:wa(a.phone,remindText(a)),target:'_blank',rel:'noopener'},'Confirmar no WhatsApp'));
+    btns.push(el('a',{class:'b',href:gcal(a),target:'_blank',rel:'noopener'},'Google Agenda'));
+    btns.push(el('button',{class:'b',onclick:()=>edit(a)},'Editar'));
+    btns.push(el('button',{class:'b x',onclick:async()=>{const p=a.eventId&&S.gClientId?gToken().then(()=>1,()=>0):null;await save('appointments/'+a.id,{...a,status:'cancelled',eventId:p&&(await p)?undefined:a.eventId});if(p&&gTok)await gRemove(a);toast('Cancelado')}},'Cancelar'));
+  }else{
+    if(done&&a.stamped&&c)btns.push(el('button',{class:'b',onclick:async()=>{await save('appointments/'+a.id,{...a,status:'scheduled',stamped:false});await stamp(c.id,-1)}},'Desfazer (tira o carimbo)'));
+    else btns.push(el('button',{class:'b',onclick:async()=>{await save('appointments/'+a.id,{...a,status:'scheduled'})}},'Reabrir'));
+    btns.push(el('button',{class:'b x',onclick:async()=>{if(a.confirmDel){await store.del('appointments/'+a.id);toast('Apagado')}else{a.confirmDel=true;toast('Toque de novo para apagar');setTimeout(()=>a.confirmDel=false,3000)}}},'Apagar'))}
+  return el('div',{class:'card'},
+    el('div',{class:'row sp'},
+      el('div',{class:'row',style:'flex-wrap:nowrap;gap:12px'},el('div',{class:'time'},a.time),
+        el('div',{},el('b',{},a.name),el('div',{class:'mute'},a.service+(mode!=='next'?' · '+fmtDate(a.date):'')))),
+      done?el('span',{class:'tag ok'},a.stamped?'Concluído · carimbado':'Concluído'):canc?el('span',{class:'tag w'},'Cancelado'):null),
+    a.notes?el('div',{class:'mute',style:'margin-top:6px'},a.notes):null,
+    el('div',{class:'row',style:'margin-top:10px'},btns))}
+
+function renderAgenda(){
+  const L=$('agList'),today=iso(new Date());L.replaceChildren();
+  const by=(a,b)=>(a.date+a.time).localeCompare(b.date+b.time);
+  let list;
+  if(tab==='next')list=appts.filter(a=>a.status==='scheduled'&&a.date>=today).sort(by);
+  else if(tab==='due')list=appts.filter(a=>a.status==='scheduled'&&a.date<today).sort(by);
+  else list=appts.filter(a=>a.status!=='scheduled').sort((a,b)=>by(b,a));
+  const due=appts.filter(a=>a.status==='scheduled'&&a.date<today).length;
+  document.querySelector('#agTabs [data-t="due"]').textContent='A dar baixa'+(due?' ('+due+')':'');
+  if(!list.length){L.append(el('div',{class:'empty'},tab==='next'?'Nenhum horário marcado. Toque em ➕ Novo para começar.':tab==='due'?'Tudo em dia. Nenhum atendimento pendente de baixa.':'Ainda sem histórico.'));return}
+  let last='';
+  for(const a of list){if(tab==='next'&&a.date!==last){last=a.date;L.append(el('h2',{},dayLabel(a.date)))}L.append(apptCard(a,tab))}}
+
+/* ---------- fidelidade ---------- */
+function clientCard(c){
+  const grid=el('div',{class:'stamps'});
+  for(let i=0;i<S.goal;i++)grid.append(el('div',{class:'st'+(i<c.stamps?' f':'')+(i===S.goal-1?' gift':'')},i<c.stamps?'✓':(i===S.goal-1?'🎁':String(i+1))));
+  const btns=[el('button',{class:'b p',onclick:()=>stamp(c.id,1)},'+ Carimbar'),el('button',{class:'b',onclick:()=>stamp(c.id,-1)},'Desfazer')];
+  if(c.free>0)btns.push(el('button',{class:'b ok',onclick:async()=>{await save('clients/'+c.id,{...c,free:c.free-1,redeemed:(c.redeemed||0)+1});toast('Prêmio resgatado')}},'Resgatar: '+S.reward));
+  if(c.phone)btns.push(el('a',{class:'b',href:wa(c.phone,`Oi, ${c.name.split(' ')[0]}! Seu cartão fidelidade está com ${c.stamps} de ${S.goal} carimbos${c.free?' e você tem '+c.free+' prêmio(s) para usar: '+S.reward+'!':'.'} 💖`),target:'_blank',rel:'noopener'},'Avisar'));
+  return el('div',{class:'card'},
+    el('div',{class:'row sp'},el('div',{},el('b',{},c.name),el('div',{class:'mute'},c.phone?maskPhone(c.phone):'sem telefone')),
+      c.free>0?el('span',{class:'tag ok'},'🎁 '+c.free+' prêmio'+(c.free>1?'s':'')):el('span',{class:'tag'},c.stamps+'/'+S.goal)),
+    grid,el('div',{class:'row'},btns),
+    el('div',{class:'mute',style:'margin-top:8px'},(c.total||0)+' atendimentos carimbados · '+(c.redeemed||0)+' prêmios resgatados'))}
+function renderClients(){
+  const q=norm($('qClient').value),qd=digits($('qClient').value),L=$('clList');L.replaceChildren();
+  const list=clients.filter(c=>!q||norm(c.name).includes(q)||(qd&&digits(c.phone).includes(qd))).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+  if(!list.length)L.append(el('div',{class:'empty'},clients.length?'Ninguém encontrado.':'Os clientes aparecem aqui quando você faz um agendamento.'));
+  list.forEach(c=>L.append(clientCard(c)))}
+$('qClient').addEventListener('input',renderClients);
+$('btnAddClient').onclick=async()=>{const n=$('nName').value.trim();if(!n){toast('Digite o nome');return}
+  if(findClient(n,$('nPhone').value)){toast('Esse cliente já existe');return}
+  await save('clients/'+(()=>{const c=newClient(n,$('nPhone').value);window.__c=c;return c.id})(),window.__c);$('nName').value='';$('nPhone').value='';toast('Cliente adicionado')};
+
+/* ---------- ajustes ---------- */
+function fillSettings(){if(document.activeElement&&['sGoal','sReward','sServices','sSalon','sGid'].includes(document.activeElement.id))return;
+  $('sGoal').value=S.goal;$('sReward').value=S.reward;$('sSalon').value=S.salon||'';$('sGid').value=S.gClientId||'';$('sServices').value=S.services.join('\n')}
+$('btnSettings').onclick=async()=>{
+  const goal=Math.min(30,Math.max(2,parseInt($('sGoal').value)||10));
+  const services=$('sServices').value.split('\n').map(x=>x.trim()).filter(Boolean);
+  if(!services.length){toast('Informe ao menos um serviço');return}
+  await save('settings/main',{goal,reward:$('sReward').value.trim()||DEF.reward,salon:$('sSalon').value.trim(),services,gClientId:$('sGid').value.trim()});toast('Ajustes salvos')};
+
+/* ---------- exportar ---------- */
+function download(filename,data,type){const b=new Blob([data],{type:type||'text/plain'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
+$('btnCsv').onclick=()=>{
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const rows=[['Data','Hora','Cliente','WhatsApp','Serviço','Situação','Carimbado','Observações']];
+  appts.slice().sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).forEach(a=>rows.push([a.date,a.time,a.name,maskPhone(a.phone),a.service,{scheduled:'Agendado',done:'Concluído',cancelled:'Cancelado'}[a.status],a.stamped?'Sim':'Não',a.notes||'']));
+  download('agendamentos.csv','\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv;charset=utf-8')};
+$('btnIcs').onclick=()=>{
+  const z=(a,add)=>{const d=new Date(a.date+'T'+a.time);d.setHours(d.getHours()+add);return iso(d).replace(/-/g,'')+'T'+pad(d.getHours())+pad(d.getMinutes())+'00'};
+  const ev=appts.filter(a=>a.status==='scheduled').map(a=>['BEGIN:VEVENT','UID:'+a.id+'@agenda-fidelidade','DTSTAMP:'+z({date:iso(new Date()),time:'00:00'},0),'DTSTART:'+z(a,0),'DTEND:'+z(a,1),'SUMMARY:'+(a.service+' - '+a.name).replace(/[,;]/g,' '),'DESCRIPTION:'+(a.phone?'WhatsApp '+maskPhone(a.phone):''),'END:VEVENT'].join('\r\n'));
+  if(!ev.length){toast('Sem agendamentos para exportar');return}
+  download('agenda.ics','BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Agenda e Fidelidade//PT\r\n'+ev.join('\r\n')+'\r\nEND:VCALENDAR','text/calendar')};
+
+$('btnBackup').onclick=()=>{const d=new Date();download('backup-agenda-'+iso(d)+'.json',JSON.stringify({app:'agenda-fidelidade',v:1,saved:d.toISOString(),data:store.dump()}),'application/json');try{localStorage.setItem('lastBk',d.toLocaleString('pt-BR'))}catch(e){}showBk();toast('Backup baixado. Guarde no Drive.')};
+function showBk(){let t='';try{t=localStorage.getItem('lastBk')}catch(e){}$('lastBk').textContent=t?'Último backup: '+t:'Nenhum backup feito ainda.'}
+$('btnRestore').onclick=()=>$('fileRestore').click();
+$('fileRestore').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const j=JSON.parse(await f.text());if(j.app!=='agenda-fidelidade'||typeof j.data!=='object')throw 0;
+    const n=Object.keys(j.data).filter(k=>k.startsWith('appointments/')).length,c=Object.keys(j.data).filter(k=>k.startsWith('clients/')).length;
+    if(!confirm('Restaurar '+n+' agendamentos e '+c+' clientes? Isso SUBSTITUI os dados atuais deste celular.'))return;
+    store.load(j.data);toast('Backup restaurado')}catch(err){toast('Arquivo inválido')}};
+function render(){renderAgenda();renderClients()}
+fillSettings();fillServices();showBk();render();initStore();
+})();
+</script>
+
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
+</body>
+</html>
