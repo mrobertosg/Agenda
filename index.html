@@ -138,12 +138,14 @@ button.x{color:#b3261e}
     <button class="b p" id="btnSettings" style="margin-top:12px">Salvar ajustes</button>
   </div>
   <div class="card">
-    <b>Google Agenda (envio direto)</b>
+    <b>Google Agenda (envio direto com alerta)</b>
     <p class="mute" id="gStatus" style="margin:2px 0 0"></p>
-    <label for="sGid">ID do cliente OAuth do Google</label>
-    <input id="sGid" placeholder="123456-abc.apps.googleusercontent.com" autocomplete="off">
+    <label for="sGurl">Endereço do script (termina em /exec)</label>
+    <input id="sGurl" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+    <label for="sGsecret">Senha do script</label>
+    <input id="sGsecret" autocomplete="off">
     <div class="row" style="margin-top:12px"><button class="b" id="btnGTest">Conectar e testar</button></div>
-    <p class="mute">Sem esse ID, o app usa o botão “Google Agenda” de cada horário (abre o evento pronto e você toca em Salvar), mas sem alerta personalizado.</p>
+    <p class="mute">Sem isso, o app usa o botão “Google Agenda” de cada horário (abre o evento pronto e você toca em Salvar), mas sem alerta personalizado.</p>
   </div>
   <div class="card">
     <b>Backup dos dados</b>
@@ -199,40 +201,29 @@ async function initStore(){
     load(o){m=o;persist();fire()}};
   try{navigator.storage?.persist?.()}catch(e){}
   $('stat').textContent='Seus dados ficam guardados neste celular. Faça backup de vez em quando.';
-  store.subDoc('settings/main',d=>{hasSettings=!!d;S={...DEF,...(d||{})};fillSettings();fillServices();gStatus();if(S.gClientId)loadGIS().catch(()=>{});render()});
+  store.subDoc('settings/main',d=>{hasSettings=!!d;S={...DEF,...(d||{})};fillSettings();fillServices();gStatus();render()});
   store.sub('appointments',a=>{appts=a;render()});
   store.sub('clients',c=>{clients=c;render();fillNames()});
 }
 const save=(path,o)=>store.set(path,o).catch(()=>toast('Não consegui salvar neste aparelho.'));
 
-/* ---------- Google Agenda (envio direto) ---------- */
-let gTok=null,gExp=0;
-const TZ=Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Sao_Paulo';
-function loadGIS(){return new Promise((res,rej)=>{if(window.google?.accounts?.oauth2)return res();let s=document.querySelector('script[data-gis]');if(!s){s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.dataset.gis='1';document.head.append(s)}s.addEventListener('load',()=>res());s.addEventListener('error',()=>rej(new Error('offline')))})}
-function gToken(){
-  if(gTok&&Date.now()<gExp)return Promise.resolve(gTok);
-  if(!S.gClientId)return Promise.reject(new Error('noid'));
-  if(!window.google?.accounts?.oauth2){loadGIS().catch(()=>{});return Promise.reject(new Error('Sem internet ou Google ainda carregando. Tente de novo.'))}
-  return new Promise((res,rej)=>{const tc=google.accounts.oauth2.initTokenClient({client_id:S.gClientId,scope:'https://www.googleapis.com/auth/calendar.events',
-    callback:r=>{if(r.error)return rej(new Error(r.error));gTok=r.access_token;gExp=Date.now()+(r.expires_in-60)*1000;try{localStorage.setItem('g-ok','1')}catch(e){}res(gTok)},
-    error_callback:e=>rej(new Error(e.type||'popup_failed'))});
-    tc.requestAccessToken({prompt:localStorage.getItem('g-ok')?'':'consent'})})}
-async function gApi(method,path,body){
-  const r=await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events'+path,{method,headers:{Authorization:'Bearer '+gTok,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
-  if(r.status===204)return{};if(!r.ok){const e=new Error('Google '+r.status);e.status=r.status;throw e}return r.json()}
-function gBody(a){const e=new Date(a.date+'T'+a.time);e.setHours(e.getHours()+1);
-  return{summary:a.service+' · '+a.name,description:(a.phone?'WhatsApp: '+maskPhone(a.phone)+'\n':'')+(a.notes||''),
-    start:{dateTime:a.date+'T'+a.time+':00',timeZone:TZ},end:{dateTime:iso(e)+'T'+pad(e.getHours())+':'+pad(e.getMinutes())+':00',timeZone:TZ},
-    reminders:a.remindMin>0?{useDefault:false,overrides:[{method:'popup',minutes:+a.remindMin}]}:{useDefault:false,overrides:[]}}}
-async function gSync(a){ // precisa de gTok válido
-  if(a.eventId){try{const r=await gApi('PATCH','/'+a.eventId,gBody(a));return r.id||a.eventId}catch(e){if(e.status!==404&&e.status!==410)throw e}}
-  return (await gApi('POST','',gBody(a))).id}
-async function gRemove(a){if(!a.eventId)return;try{await gToken();await gApi('DELETE','/'+a.eventId)}catch(e){if(e.status!==404&&e.status!==410)toast('Não consegui remover do Google Agenda: apague lá manualmente')}}
-function gStatus(){$('gStatus').textContent=S.gClientId?'ID configurado. Os agendamentos podem ser enviados direto ao Google Agenda, com alerta.':'Não configurado. O envio direto e o alerta ficam desligados.';
-  $('syncNote').textContent=S.gClientId?'Envio direto ativo. Na primeira vez o Google pede sua autorização.':'Envio direto não configurado (veja Ajustes). Use o botão “Google Agenda” do horário; ele não permite alerta.';
-  $('fSync').disabled=!S.gClientId;$('fRemindMin').disabled=!S.gClientId;if(!S.gClientId)$('fSync').checked=false}
-$('btnGTest').onclick=async()=>{const id=$('sGid').value.trim();if(!id){toast('Cole o ID do cliente OAuth');return}S={...S,gClientId:id};
-  try{await loadGIS();await gToken();await gApi('GET','?maxResults=1');await save('settings/main',{...S});toast('Google Agenda conectado ✓')}catch(e){toast('Falhou: '+(e.message||'verifique o ID e seu e-mail de teste'))}};
+/* ---------- Google Agenda (envio direto via Apps Script da própria conta) ---------- */
+function gBody(a){return{action:'upsert',eventId:a.eventId||'',title:a.service+' · '+a.name,
+  description:(a.phone?'WhatsApp: '+maskPhone(a.phone)+'\n':'')+(a.notes||''),
+  start:new Date(a.date+'T'+a.time).toISOString(),end:new Date(new Date(a.date+'T'+a.time).getTime()+3600000).toISOString(),remindMin:+a.remindMin||0}}
+async function gCall(p){
+  if(!S.gScriptUrl)throw new Error('Google Agenda não configurado');
+  let r;try{r=await fetch(S.gScriptUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...p,secret:S.gSecret||''})})}catch(e){throw new Error('sem internet ou endereço incorreto')}
+  let j;try{j=await r.json()}catch(e){throw new Error('resposta inválida: confira se a implantação está como “Qualquer pessoa”')}
+  if(!j.ok)throw new Error(j.error==='senha'?'senha diferente da do script':(j.error||'erro no script'));return j}
+async function gSync(a){return (await gCall(gBody(a))).eventId}
+async function gRemove(a){if(a.eventId)await gCall({action:'delete',eventId:a.eventId})}
+function gStatus(){const on=!!(S.gScriptUrl);$('gStatus').textContent=on?'Endereço configurado. Os agendamentos são enviados direto ao Google Agenda, com alerta.':'Não configurado. O envio direto e o alerta ficam desligados.';
+  $('syncNote').textContent=on?'Envio direto ativo: cria o evento na sua agenda com o alerta escolhido.':'Envio direto não configurado (veja Ajustes). Use o botão “Google Agenda” do horário; ele não permite alerta.';
+  if(on&&$('fSync').disabled)$('fSync').checked=true;$('fSync').disabled=!on;$('fRemindMin').disabled=!on;if(!on)$('fSync').checked=false}
+$('btnGTest').onclick=async()=>{const u=$('sGurl').value.trim(),k=$('sGsecret').value.trim();if(!u||!k){toast('Preencha o endereço e a senha');return}
+  S={...S,gScriptUrl:u,gSecret:k};
+  try{await gCall({action:'ping'});await save('settings/main',{...S});toast('Google Agenda conectado ✓');gStatus()}catch(e){toast('Falhou: '+e.message)}};
 
 /* ---------- navegação ---------- */
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
@@ -291,20 +282,19 @@ function newClient(name,phone){return{id:uid(),name,phone:digits(phone),stamps:0
 $('btnSave').onclick=async()=>{
   const name=$('fName').value.trim(),date=$('fDate').value,time=$('fTime').value;
   if(!name||!date||!time){toast('Preencha nome, data e hora');return}
-  const wantSync=S.gClientId&&$('fSync').checked;
-  const tokP=wantSync?gToken().then(()=>null,e=>e):Promise.resolve(null);
+  const wantSync=S.gScriptUrl&&$('fSync').checked;
   let c=findClient(name,$('fPhone').value);
   if(!c){c=newClient(name,$('fPhone').value);await save('clients/'+c.id,c)}
   else if(!c.phone&&$('fPhone').value){c={...c,phone:digits($('fPhone').value)};await save('clients/'+c.id,c)}
   const old=editId&&appts.find(a=>a.id===editId);
   const a={...(old||{status:'scheduled',created:Date.now()}),id:editId||uid(),clientId:c.id,name,phone:digits($('fPhone').value),service:$('fService').value,date,time,notes:$('fNotes').value.trim(),remindMin:+$('fRemindMin').value};
   await save('appointments/'+a.id,a);let note=editId?'Agendamento atualizado':'Agendamento salvo';
-  if(wantSync){const err=await tokP;if(err)note+=' · Google Agenda não enviou ('+(err.message||'erro')+')';else try{a.eventId=await gSync(a);await save('appointments/'+a.id,a);note+=' · enviado ao Google Agenda'+(a.remindMin>0?' com alerta':'')}catch(e){note+=' · Google Agenda não enviou'}}
+  if(wantSync){try{a.eventId=await gSync(a);await save('appointments/'+a.id,a);note+=' · enviado ao Google Agenda'+(a.remindMin>0?' com alerta':'')}catch(e){note+=' · Google Agenda não enviou ('+e.message+')'}}
   toast(note);resetForm();go('agenda');tab='next';
   document.querySelectorAll('#agTabs button').forEach(x=>x.classList.toggle('on',x.dataset.t==='next'));render()};
-function resetForm(){editId=null;['fName','fPhone','fNotes','fDate','fTime','raw'].forEach(i=>$(i).value='');$('formTitle').textContent='Agendamento';$('parseHint').replaceChildren();$('fRemindMin').value='1440';$('fSync').checked=!!S.gClientId}
+function resetForm(){editId=null;['fName','fPhone','fNotes','fDate','fTime','raw'].forEach(i=>$(i).value='');$('formTitle').textContent='Agendamento';$('parseHint').replaceChildren();$('fRemindMin').value='1440';$('fSync').checked=!!S.gScriptUrl}
 $('btnCancelEdit').onclick=resetForm;
-function edit(a){editId=a.id;$('fName').value=a.name;$('fPhone').value=maskPhone(a.phone);$('fService').value=a.service;$('fDate').value=a.date;$('fTime').value=a.time;$('fNotes').value=a.notes||'';$('fRemindMin').value=String(a.remindMin??1440);$('fSync').checked=!!S.gClientId;$('formTitle').textContent='Editando agendamento';go('novo')}
+function edit(a){editId=a.id;$('fName').value=a.name;$('fPhone').value=maskPhone(a.phone);$('fService').value=a.service;$('fDate').value=a.date;$('fTime').value=a.time;$('fNotes').value=a.notes||'';$('fRemindMin').value=String(a.remindMin??1440);$('fSync').checked=!!S.gScriptUrl;$('formTitle').textContent='Editando agendamento';go('novo')}
 
 /* ---------- agenda ---------- */
 const gcal=a=>{const d=a.date.replace(/-/g,''),t=a.time.replace(':','')+'00';const e=new Date(a.date+'T'+a.time);e.setHours(e.getHours()+1);
@@ -329,7 +319,7 @@ function apptCard(a,mode){
     if(a.phone)btns.push(el('a',{class:'b',href:wa(a.phone,remindText(a)),target:'_blank',rel:'noopener'},'Confirmar no WhatsApp'));
     btns.push(el('a',{class:'b',href:gcal(a),target:'_blank',rel:'noopener'},'Google Agenda'));
     btns.push(el('button',{class:'b',onclick:()=>edit(a)},'Editar'));
-    btns.push(el('button',{class:'b x',onclick:async()=>{const p=a.eventId&&S.gClientId?gToken().then(()=>1,()=>0):null;await save('appointments/'+a.id,{...a,status:'cancelled',eventId:p&&(await p)?undefined:a.eventId});if(p&&gTok)await gRemove(a);toast('Cancelado')}},'Cancelar'));
+    btns.push(el('button',{class:'b x',onclick:async()=>{let ev=a.eventId;if(ev&&S.gScriptUrl){try{await gRemove(a);ev=undefined}catch(e){toast('Cancelado aqui, mas não removi do Google Agenda: apague lá')}}await save('appointments/'+a.id,{...a,status:'cancelled',eventId:ev});toast('Cancelado')}},'Cancelar'));
   }else{
     if(done&&a.stamped&&c)btns.push(el('button',{class:'b',onclick:async()=>{await save('appointments/'+a.id,{...a,status:'scheduled',stamped:false});await stamp(c.id,-1)}},'Desfazer (tira o carimbo)'));
     else btns.push(el('button',{class:'b',onclick:async()=>{await save('appointments/'+a.id,{...a,status:'scheduled'})}},'Reabrir'));
@@ -378,13 +368,13 @@ $('btnAddClient').onclick=async()=>{const n=$('nName').value.trim();if(!n){toast
   await save('clients/'+(()=>{const c=newClient(n,$('nPhone').value);window.__c=c;return c.id})(),window.__c);$('nName').value='';$('nPhone').value='';toast('Cliente adicionado')};
 
 /* ---------- ajustes ---------- */
-function fillSettings(){if(document.activeElement&&['sGoal','sReward','sServices','sSalon','sGid'].includes(document.activeElement.id))return;
-  $('sGoal').value=S.goal;$('sReward').value=S.reward;$('sSalon').value=S.salon||'';$('sGid').value=S.gClientId||'';$('sServices').value=S.services.join('\n')}
+function fillSettings(){if(document.activeElement&&['sGoal','sReward','sServices','sSalon','sGurl','sGsecret'].includes(document.activeElement.id))return;
+  $('sGoal').value=S.goal;$('sReward').value=S.reward;$('sSalon').value=S.salon||'';$('sGurl').value=S.gScriptUrl||'';$('sGsecret').value=S.gSecret||'';$('sServices').value=S.services.join('\n')}
 $('btnSettings').onclick=async()=>{
   const goal=Math.min(30,Math.max(2,parseInt($('sGoal').value)||10));
   const services=$('sServices').value.split('\n').map(x=>x.trim()).filter(Boolean);
   if(!services.length){toast('Informe ao menos um serviço');return}
-  await save('settings/main',{goal,reward:$('sReward').value.trim()||DEF.reward,salon:$('sSalon').value.trim(),services,gClientId:$('sGid').value.trim()});toast('Ajustes salvos')};
+  await save('settings/main',{goal,reward:$('sReward').value.trim()||DEF.reward,salon:$('sSalon').value.trim(),services,gScriptUrl:$('sGurl').value.trim(),gSecret:$('sGsecret').value.trim()});toast('Ajustes salvos')};
 
 /* ---------- exportar ---------- */
 function download(filename,data,type){const b=new Blob([data],{type:type||'text/plain'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
