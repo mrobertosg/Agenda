@@ -174,7 +174,7 @@ const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const norm=s=>(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const digits=s=>(s||'').replace(/\D/g,'');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const DEF={goal:10,reward:'1 serviço grátis',salon:'',services:['Corte','Escova','Manicure','Pedicure','Coloração']};
+const DEF={goal:10,reward:'1 serviço grátis',salon:'',services:['Design de sobrancelha','Design e Henna','Limpeza de pele','Manicure','Micropigmentação','Pedicure','Retoque de micropigmentação','Ventosa terapia']};
 const WD=['domingo','segunda','terca','quarta','quinta','sexta','sabado'];
 const WDN=['dom','seg','ter','qua','qui','sex','sáb'];
 
