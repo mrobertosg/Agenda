@@ -58,6 +58,7 @@ button.x{color:#b3261e}
 <header>
   <h1>✂️ Agenda e Fidelidade</h1>
   <p id="today"></p>
+  <button class="b" id="btnUpdate" style="margin-top:8px">Atualizar app</button>
 </header>
 
 <main>
@@ -397,6 +398,17 @@ $('fileRestore').onchange=async e=>{const f=e.target.files[0];e.target.value='';
     const n=Object.keys(j.data).filter(k=>k.startsWith('appointments/')).length,c=Object.keys(j.data).filter(k=>k.startsWith('clients/')).length;
     if(!confirm('Restaurar '+n+' agendamentos e '+c+' clientes? Isso SUBSTITUI os dados atuais deste celular.'))return;
     store.load(j.data);toast('Backup restaurado')}catch(err){toast('Arquivo inválido')}};
+$('btnUpdate').onclick=async()=>{
+  if(!navigator.onLine){toast('Sem internet: conecte para atualizar');return}
+  toast('Buscando atualização...');
+  try{
+    const regs=await navigator.serviceWorker.getRegistrations();
+    await Promise.all(regs.map(r=>r.unregister()));
+    const keys=await caches.keys();
+    await Promise.all(keys.map(k=>caches.delete(k)));
+  }catch(e){}
+  location.replace(location.pathname+'?u='+Date.now());
+};
 function render(){renderAgenda();renderClients()}
 fillSettings();fillServices();showBk();render();initStore();
 })();
